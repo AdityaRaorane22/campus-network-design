@@ -6,8 +6,6 @@ Built to practise the full CCNA-level stack in one connected design instead of i
 
 ## Topology
 
-> Replace this block with `topology.png` (screenshot from Packet Tracer).
-
 ```
                       Internet (ISP, loopback 8.8.8.8)
                              |
@@ -72,26 +70,29 @@ Built to practise the full CCNA-level stack in one connected design instead of i
 
 ## Test plan
 
-| # | Test | Expected | Done |
-|---|---|---|---|
-| 1 | Each PC gets an IP by DHCP | Correct subnet per VLAN | [ ] |
-| 2 | `ping` IT to HR | Success | [ ] |
-| 3 | `ping` Sales to HR | Blocked | [ ] |
-| 4 | Guest to IT/HR/Sales | Blocked | [ ] |
-| 5 | Guest to `8.8.8.8` | Success | [ ] |
-| 6 | `show ip ospf neighbor` on R1 | 2 neighbors, FULL | [ ] |
-| 7 | `show ip route ospf` on R1 | `O IA` routes for 172.16.1.0 and 172.16.2.0 | [ ] |
-| 8 | HQ PC to Branch 1 and Branch 2 PCs | Success | [ ] |
-| 9 | Any PC to `8.8.8.8`, then `show ip nat translations` | Success, entries on R1 | [ ] |
-| 10 | Shut `Se0/0/0` on R1, ping HQ to Branch 1 | Still works via R3, `tracert` shows new path | [ ] |
-| 11 | `ssh -l admin 192.168.99.2` from PC-IT | Login works, `telnet` refused | [ ] |
-| 12 | Plug a different PC into SW-HQ Fa0/1 | Port goes err-disabled | [ ] |
+| # | Test | Expected result |
+|---|---|---|
+| 1 | Each PC gets an IP by DHCP | Correct subnet per VLAN |
+| 2 | `ping` IT to HR | Success |
+| 3 | `ping` Sales to HR | Blocked |
+| 4 | Guest to IT/HR/Sales | Blocked |
+| 5 | Guest to `8.8.8.8` | Success |
+| 6 | `show ip ospf neighbor` on R1 | 2 neighbors, FULL |
+| 7 | `show ip route ospf` on R1 | `O IA` routes for 172.16.1.0 and 172.16.2.0 |
+| 8 | HQ PC to Branch 1 and Branch 2 PCs | Success |
+| 9 | Any PC to `8.8.8.8`, then `show ip nat translations` | Success, entries on R1 |
+| 10 | Shut `Se0/0/0` on R1, ping HQ to Branch 1 | Still works via R3, `tracert` shows new path |
+| 11 | `ssh -l admin 192.168.99.2` from PC-IT | Login works, `telnet` refused |
+| 12 | Plug a different PC into SW-HQ Fa0/1 | Port goes err-disabled |
 
-Add a screenshot for each into `screenshots/`.
+## Key takeaways
 
-## What I learned
-
-(Write 3-4 lines here in your own words: what broke, how you debugged it, what you would add next, e.g. HSRP or an IPsec VPN.)
+- **Multi-area OSPF:** keeping each branch LAN in its own area limits what each router has to track. ABRs (R2, R3) hand HQ the branch networks as `O IA` routes, and passive interfaces on LAN-facing ports stop OSPF hellos going where no router exists.
+- **Redundancy:** a hub-and-spoke WAN fails if a spoke link fails. Adding the R2-R3 link makes a triangle, so OSPF recalculates and traffic reroutes when any one link is lost.
+- **ACL design:** extended ACLs work best close to the source, applied inbound on the VLAN subinterface. Order matters, so the Guest ACL permits DHCP and its own subnet first, and only then denies internal ranges. Otherwise guests could not get an address or reach their own gateway.
+- **NAT:** every interface that receives traffic to be translated needs `ip nat inside`, including the serial links carrying branch traffic, not just the HQ VLANs.
+- **Layer 2 security:** port security with sticky MAC, BPDU guard on edge ports and shutting unused ports together make it hard to plug in a rogue device.
+- **Next steps:** add HSRP for gateway redundancy and an IPsec site-to-site VPN between branches.
 
 ## Tools
 
