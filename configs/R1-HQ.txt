@@ -1,0 +1,119 @@
+enable
+configure terminal
+hostname R1-HQ
+no ip domain-lookup
+enable secret Cisco@123
+service password-encryption
+ip domain-name lab.local
+username admin secret Cisco@123
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+!
+! ---- DHCP ----
+ip dhcp excluded-address 192.168.10.1 192.168.10.10
+ip dhcp excluded-address 192.168.20.1 192.168.20.10
+ip dhcp excluded-address 192.168.30.1 192.168.30.10
+ip dhcp excluded-address 192.168.40.1 192.168.40.10
+ip dhcp pool VLAN10-IT
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8
+ip dhcp pool VLAN20-HR
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.1
+ dns-server 8.8.8.8
+ip dhcp pool VLAN30-SALES
+ network 192.168.30.0 255.255.255.0
+ default-router 192.168.30.1
+ dns-server 8.8.8.8
+ip dhcp pool VLAN40-GUEST
+ network 192.168.40.0 255.255.255.0
+ default-router 192.168.40.1
+ dns-server 8.8.8.8
+!
+! ---- ACLs ----
+ip access-list extended SALES-IN
+ deny ip 192.168.30.0 0.0.0.255 192.168.20.0 0.0.0.255
+ permit ip any any
+ip access-list extended GUEST-IN
+ permit udp any eq bootpc any eq bootps
+ permit ip 192.168.40.0 0.0.0.255 192.168.40.0 0.0.0.255
+ deny ip 192.168.40.0 0.0.0.255 192.168.0.0 0.0.255.255
+ deny ip 192.168.40.0 0.0.0.255 172.16.0.0 0.0.255.255
+ deny ip 192.168.40.0 0.0.0.255 10.0.0.0 0.255.255.255
+ permit ip any any
+!
+! ---- LAN (router-on-a-stick) ----
+interface GigabitEthernet0/0
+ description Trunk to SW-HQ
+ no shutdown
+interface GigabitEthernet0/0.10
+ description IT
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ ip nat inside
+interface GigabitEthernet0/0.20
+ description HR
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ ip nat inside
+interface GigabitEthernet0/0.30
+ description Sales
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+ ip access-group SALES-IN in
+ ip nat inside
+interface GigabitEthernet0/0.40
+ description Guest
+ encapsulation dot1Q 40
+ ip address 192.168.40.1 255.255.255.0
+ ip access-group GUEST-IN in
+ ip nat inside
+interface GigabitEthernet0/0.99
+ description Management
+ encapsulation dot1Q 99
+ ip address 192.168.99.1 255.255.255.0
+!
+! ---- ISP and WAN ----
+interface GigabitEthernet0/1
+ description To ISP
+ ip address 203.0.113.2 255.255.255.252
+ ip nat outside
+ no shutdown
+interface Serial0/0/0
+ description To R2-B1
+ ip address 10.0.12.1 255.255.255.252
+ clock rate 64000
+ ip nat inside
+ no shutdown
+interface Serial0/0/1
+ description To R3-B2
+ ip address 10.0.13.1 255.255.255.252
+ clock rate 64000
+ ip nat inside
+ no shutdown
+!
+! ---- NAT ----
+access-list 1 permit 192.168.0.0 0.0.255.255
+access-list 1 permit 172.16.0.0 0.0.255.255
+ip nat inside source list 1 interface GigabitEthernet0/1 overload
+!
+! ---- Routing ----
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+router ospf 1
+ router-id 1.1.1.1
+ passive-interface default
+ no passive-interface Serial0/0/0
+ no passive-interface Serial0/0/1
+ network 10.0.12.0 0.0.0.3 area 0
+ network 10.0.13.0 0.0.0.3 area 0
+ network 192.168.0.0 0.0.255.255 area 0
+ default-information originate
+!
+line vty 0 4
+ transport input ssh
+ login local
+line con 0
+ logging synchronous
+end
+write memory

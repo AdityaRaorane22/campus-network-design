@@ -1,0 +1,33 @@
+! For SW-B2: change hostname, 172.16.1.x -> 172.16.2.x
+enable
+configure terminal
+hostname SW-B1
+no ip domain-lookup
+enable secret Cisco@123
+service password-encryption
+!
+interface range FastEthernet0/1 - 2
+ switchport mode access
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+interface range FastEthernet0/3 - 24 , GigabitEthernet0/2
+ shutdown
+!
+interface Vlan1
+ ip address 172.16.1.2 255.255.255.0
+ no shutdown
+ip default-gateway 172.16.1.1
+!
+ip domain-name lab.local
+username admin secret Cisco@123
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+line vty 0 15
+ transport input ssh
+ login local
+end
+write memory

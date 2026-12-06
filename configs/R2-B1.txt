@@ -1,0 +1,47 @@
+enable
+configure terminal
+hostname R2-B1
+no ip domain-lookup
+enable secret Cisco@123
+service password-encryption
+ip domain-name lab.local
+username admin secret Cisco@123
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+!
+ip dhcp excluded-address 172.16.1.1 172.16.1.10
+ip dhcp pool B1-LAN
+ network 172.16.1.0 255.255.255.0
+ default-router 172.16.1.1
+ dns-server 8.8.8.8
+!
+interface GigabitEthernet0/0
+ description LAN Branch 1
+ ip address 172.16.1.1 255.255.255.0
+ no shutdown
+interface Serial0/0/0
+ description To R1-HQ
+ ip address 10.0.12.2 255.255.255.252
+ no shutdown
+interface Serial0/0/1
+ description To R3-B2
+ ip address 10.0.23.1 255.255.255.252
+ clock rate 64000
+ no shutdown
+!
+router ospf 1
+ router-id 2.2.2.2
+ passive-interface default
+ no passive-interface Serial0/0/0
+ no passive-interface Serial0/0/1
+ network 10.0.12.0 0.0.0.3 area 0
+ network 10.0.23.0 0.0.0.3 area 0
+ network 172.16.1.0 0.0.0.255 area 1
+!
+line vty 0 4
+ transport input ssh
+ login local
+line con 0
+ logging synchronous
+end
+write memory

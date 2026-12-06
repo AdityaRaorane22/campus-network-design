@@ -1,0 +1,83 @@
+enable
+configure terminal
+hostname SW-HQ
+no ip domain-lookup
+enable secret Cisco@123
+service password-encryption
+!
+vlan 10
+ name IT
+vlan 20
+ name HR
+vlan 30
+ name SALES
+vlan 40
+ name GUEST
+vlan 99
+ name MGMT
+!
+interface GigabitEthernet0/1
+ description Trunk to R1-HQ
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30,40,99
+!
+interface FastEthernet0/1
+ description IT PC
+ switchport mode access
+ switchport access vlan 10
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+interface FastEthernet0/2
+ description HR PC
+ switchport mode access
+ switchport access vlan 20
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+interface FastEthernet0/3
+ description Sales PC
+ switchport mode access
+ switchport access vlan 30
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+interface FastEthernet0/4
+ description Guest PC
+ switchport mode access
+ switchport access vlan 40
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface range FastEthernet0/5 - 24 , GigabitEthernet0/2
+ shutdown
+!
+interface Vlan99
+ ip address 192.168.99.2 255.255.255.0
+ no shutdown
+ip default-gateway 192.168.99.1
+!
+ip domain-name lab.local
+username admin secret Cisco@123
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+line vty 0 15
+ transport input ssh
+ login local
+line con 0
+ logging synchronous
+end
+write memory
